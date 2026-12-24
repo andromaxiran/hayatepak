@@ -1,0 +1,23 @@
+<resources>
+    <string name="app_name">حیات پاک</string>
+    <string name="nav_home">خانه</string>
+    <string name="nav_steps">اهداف</string>
+    <string name="nav_insights">نمودار</string>
+    <string name="nav_settings">تنظیمات</string>
+    <string name="sos_button_label">کمک فوری</string>
+    <string name="creator_name">احمد شمسایی</string>
+    <string name="creator_phone_display">۰۹۳۵۸۹۸۸۶۹۳</string>
+    <string name="creator_phone_raw">09358988693</string>
+    <string name="cd_app_logo">نشان حیات پاک</string>
+    <string name="cd_welcome_hero">مسیر آرام و پلکانی به سوی طلوع تازه</string>
+    <string name="cd_calm_horizon">تصویر آرامش‌بخش طبیعت سبز یشمی</string>
+    <string name="cd_sos">باز کردن صفحه کمک فوری و تمرین تنفس</string>
+    <string name="cd_add_goal">افزودن هدف جدید</string>
+    <string name="cd_delete">حذف</string>
+    <string name="cd_edit">ویرایش</string>
+    <string name="cd_close">بستن</string>
+    <string name="cd_refresh_quote">دریافت پیام انگیزشی جدید</string>
+    <string name="cd_call">تماس تلفنی</string>
+    <string name="cd_copy">کپی شماره</string>
+    <string name="cd_back">بازگشت</string>
+</resources>

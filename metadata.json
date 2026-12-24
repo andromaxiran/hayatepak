@@ -1,0 +1,6 @@
+{
+  "name": "حیات پاک",
+  "description": "اپلیکیشن فارسی ترک اعتیاد پله‌پله برای مواد مخدر و روانگردان با نمودار پیشرفت روزانه، اهداف، کمک فوری وسوسه و ذخیره‌سازی محلی خصوصی.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
