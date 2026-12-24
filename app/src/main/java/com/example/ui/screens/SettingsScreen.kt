@@ -30,9 +30,11 @@ import androidx.compose.material.icons.rounded.Call
 import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.DeleteForever
 import androidx.compose.material.icons.rounded.Edit
+import androidx.compose.material.icons.rounded.Fingerprint
 import androidx.compose.material.icons.rounded.HealthAndSafety
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.Person
+import androidx.compose.material.icons.rounded.Pin
 import androidx.compose.material.icons.rounded.RestartAlt
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -49,6 +51,7 @@ import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
@@ -66,6 +69,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import com.example.R
 import com.example.data.local.RecoveryMode
@@ -79,6 +83,9 @@ fun SettingsScreen(
     state: PelleNoUiState,
     onUpdateProfile: (RecoveryProfile, Boolean) -> Unit,
     onRecordRelapse: (trigger: String, note: String) -> Unit,
+    onEnableOrUpdatePin: (pin: String, biometricEnabled: Boolean) -> Unit,
+    onDisableAppLock: (currentPin: String) -> Boolean,
+    onToggleBiometric: (Boolean) -> Unit,
     onWipeAllData: () -> Unit,
     onShowMessage: (String) -> Unit
 ) {
@@ -86,10 +93,13 @@ fun SettingsScreen(
     val creatorName = stringResource(R.string.creator_name)
     val creatorPhoneDisplay = stringResource(R.string.creator_phone_display)
     val creatorPhoneRaw = stringResource(R.string.creator_phone_raw)
+    val biometricSupported = remember(context) { isBiometricAvailable(context) }
 
     var showEditPlanSheet by remember { mutableStateOf(false) }
     var showRelapseDialog by remember { mutableStateOf(false) }
     var showWipeDialog by remember { mutableStateOf(false) }
+    var showPinSetupSheet by remember { mutableStateOf(false) }
+    var showDisablePinDialog by remember { mutableStateOf(false) }
 
     Box(
         modifier = Modifier
@@ -303,6 +313,109 @@ fun SettingsScreen(
                 }
             }
 
+            // App Lock (4-digit PIN & Biometric)
+            item {
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(22.dp),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+                ) {
+                    Column(
+                        modifier = Modifier.padding(18.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(
+                                imageVector = Icons.Rounded.Pin,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary
+                            )
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text(
+                                text = "قفل برنامه (رمز ۴ رقمی و اثر انگشت)",
+                                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold)
+                            )
+                        }
+                        Text(
+                            text = "برای حفظ بیشتر حریم خصوصی، هنگام ورود یا بازگشت به برنامه رمز عبور درخواست شود.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = "فعال‌سازی قفل با رمز ۴ رقمی",
+                                style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium)
+                            )
+                            Switch(
+                                checked = state.profile.appLockEnabled,
+                                onCheckedChange = { wantEnable ->
+                                    if (wantEnable) {
+                                        showPinSetupSheet = true
+                                    } else {
+                                        showDisablePinDialog = true
+                                    }
+                                },
+                                modifier = Modifier.testTag("settings_lock_switch")
+                            )
+                        }
+
+                        if (state.profile.appLockEnabled) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    modifier = Modifier.weight(1f)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.Fingerprint,
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.primary,
+                                        modifier = Modifier.size(20.dp)
+                                    )
+                                    Spacer(modifier = Modifier.width(8.dp))
+                                    Column {
+                                        Text(
+                                            text = "ورود با اثر انگشت",
+                                            style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium)
+                                        )
+                                        Text(
+                                            text = if (biometricSupported) "در این دستگاه در دسترس است"
+                                            else "اثر انگشت روی این دستگاه تنظیم نشده است",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    }
+                                }
+                                Switch(
+                                    checked = state.profile.biometricEnabled && biometricSupported,
+                                    enabled = biometricSupported,
+                                    onCheckedChange = { checked -> onToggleBiometric(checked) },
+                                    modifier = Modifier.testTag("settings_biometric_switch")
+                                )
+                            }
+
+                            OutlinedButton(
+                                onClick = { showPinSetupSheet = true },
+                                shape = RoundedCornerShape(14.dp),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .testTag("settings_change_pin_button")
+                            ) {
+                                Text("تغییر رمز ۴ رقمی")
+                            }
+                        }
+                    }
+                }
+            }
+
             // Local Privacy & Data Wipe
             item {
                 Card(
@@ -420,6 +533,32 @@ fun SettingsScreen(
                 TextButton(onClick = { showWipeDialog = false }) {
                     Text("انصراف")
                 }
+            }
+        )
+    }
+
+    if (showPinSetupSheet) {
+        PinSetupSheet(
+            isUpdating = state.profile.appLockEnabled,
+            biometricSupported = biometricSupported,
+            initialBiometric = if (state.profile.appLockEnabled) state.profile.biometricEnabled else biometricSupported,
+            onDismiss = { showPinSetupSheet = false },
+            onConfirm = { pin, enableBiometric ->
+                onEnableOrUpdatePin(pin, enableBiometric)
+                showPinSetupSheet = false
+            }
+        )
+    }
+
+    if (showDisablePinDialog) {
+        DisablePinDialog(
+            onDismiss = { showDisablePinDialog = false },
+            onConfirmPin = { enteredPin ->
+                val ok = onDisableAppLock(enteredPin)
+                if (ok) {
+                    showDisablePinDialog = false
+                }
+                ok
             }
         )
     }
@@ -658,6 +797,175 @@ private fun RelapseDialog(
         confirmButton = {
             TextButton(onClick = { onConfirm(selectedTrigger, note) }) {
                 Text("ثبت و شروع دوباره")
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text("انصراف")
+            }
+        }
+    )
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun PinSetupSheet(
+    isUpdating: Boolean,
+    biometricSupported: Boolean,
+    initialBiometric: Boolean,
+    onDismiss: () -> Unit,
+    onConfirm: (pin: String, enableBiometric: Boolean) -> Unit
+) {
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    var pin1 by remember { mutableStateOf("") }
+    var pin2 by remember { mutableStateOf("") }
+    var enableBiometric by remember { mutableStateOf(initialBiometric && biometricSupported) }
+    var errorText by remember { mutableStateOf<String?>(null) }
+
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = sheetState,
+        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 20.dp, vertical = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Text(
+                text = if (isUpdating) "تغییر رمز ۴ رقمی" else "تنظیم قفل ۴ رقمی",
+                style = MaterialTheme.typography.titleLarge
+            )
+            Text(
+                text = "این رمز فقط به‌صورت رمزنگاری‌شده روی گوشی شما ذخیره می‌شود.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            OutlinedTextField(
+                value = pin1,
+                onValueChange = { raw ->
+                    val filtered = PersianUtils.toLatinDigits(raw).filter { it.isDigit() }.take(4)
+                    pin1 = filtered
+                    errorText = null
+                },
+                label = { Text("رمز ۴ رقمی جدید") },
+                visualTransformation = PasswordVisualTransformation(),
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
+                singleLine = true,
+                shape = RoundedCornerShape(16.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("pin_setup_first_input")
+            )
+            OutlinedTextField(
+                value = pin2,
+                onValueChange = { raw ->
+                    val filtered = PersianUtils.toLatinDigits(raw).filter { it.isDigit() }.take(4)
+                    pin2 = filtered
+                    errorText = null
+                },
+                label = { Text("تکرار رمز ۴ رقمی") },
+                visualTransformation = PasswordVisualTransformation(),
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
+                singleLine = true,
+                shape = RoundedCornerShape(16.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("pin_setup_confirm_input")
+            )
+            if (biometricSupported) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = "فعال‌سازی ورود با اثر انگشت",
+                        style = MaterialTheme.typography.bodyMedium
+                    )
+                    Switch(
+                        checked = enableBiometric,
+                        onCheckedChange = { enableBiometric = it }
+                    )
+                }
+            }
+            if (errorText != null) {
+                Text(
+                    text = errorText.orEmpty(),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.error
+                )
+            }
+            Button(
+                onClick = {
+                    when {
+                        pin1.length != 4 -> errorText = "رمز باید دقیقاً ۴ رقم باشد."
+                        pin1 != pin2 -> errorText = "رمزها با هم یکسان نیستند."
+                        else -> onConfirm(pin1, enableBiometric)
+                    }
+                },
+                shape = RoundedCornerShape(16.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(50.dp)
+                    .testTag("pin_setup_save_button")
+            ) {
+                Text("تأیید و فعال‌سازی")
+            }
+            Spacer(modifier = Modifier.height(14.dp))
+        }
+    }
+}
+
+@Composable
+private fun DisablePinDialog(
+    onDismiss: () -> Unit,
+    onConfirmPin: (String) -> Boolean
+) {
+    var currentPin by remember { mutableStateOf("") }
+    var wrongPin by remember { mutableStateOf(false) }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("غیرفعال‌سازی قفل برنامه") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(
+                    text = "برای خاموش کردن قفل، رمز ۴ رقمی فعلی را وارد کنید:",
+                    style = MaterialTheme.typography.bodySmall
+                )
+                OutlinedTextField(
+                    value = currentPin,
+                    onValueChange = { raw ->
+                        currentPin = PersianUtils.toLatinDigits(raw).filter { it.isDigit() }.take(4)
+                        wrongPin = false
+                    },
+                    label = { Text("رمز فعلی") },
+                    visualTransformation = PasswordVisualTransformation(),
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
+                    singleLine = true,
+                    isError = wrongPin,
+                    shape = RoundedCornerShape(14.dp),
+                    modifier = Modifier.fillMaxWidth()
+                )
+                if (wrongPin) {
+                    Text(
+                        text = "رمز واردشده اشتباه است.",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.error
+                    )
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(
+                onClick = {
+                    val ok = onConfirmPin(currentPin)
+                    if (!ok) wrongPin = true
+                }
+            ) {
+                Text("غیرفعال کن")
             }
         },
         dismissButton = {

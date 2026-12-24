@@ -39,6 +39,15 @@ class RecoveryRepository(
         profileStore.updateBestStreakIfGreater(streakSeconds)
     }
 
+    suspend fun updateAppLock(
+        enabled: Boolean,
+        biometricEnabled: Boolean,
+        pinHash: String,
+        pinSalt: String
+    ) {
+        profileStore.updateAppLock(enabled, biometricEnabled, pinHash, pinSalt)
+    }
+
     suspend fun upsertCheckIn(checkIn: DailyCheckIn) {
         dao.upsertCheckIn(checkIn)
     }

@@ -38,6 +38,7 @@ import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -50,6 +51,9 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.compose.NavHost
@@ -58,6 +62,7 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.example.R
 import com.example.ui.PelleNoViewModel
+import com.example.ui.screens.AppLockScreen
 import com.example.ui.screens.HomeScreen
 import com.example.ui.screens.InsightsScreen
 import com.example.ui.screens.OnboardingScreen
@@ -90,8 +95,21 @@ fun PelleNoApp(
     viewModel: PelleNoViewModel = viewModel()
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val isUnlocked by viewModel.isUnlocked.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
     var showSosOverlay by rememberSaveable { mutableStateOf(false) }
+    var isBiometricPromptActive by remember { mutableStateOf(false) }
+
+    val lifecycleOwner = LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner, viewModel) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_STOP && !isBiometricPromptActive) {
+                viewModel.lockAppIfEnabled()
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
 
     LaunchedEffect(viewModel) {
         viewModel.messages.collect { message ->
@@ -114,6 +132,16 @@ fun PelleNoApp(
     if (!state.profile.onboardingCompleted) {
         OnboardingScreen(
             onComplete = { profile -> viewModel.completeOnboarding(profile) }
+        )
+        return
+    }
+
+    if (state.profile.appLockEnabled && state.profile.pinHash.isNotEmpty() && !isUnlocked) {
+        AppLockScreen(
+            biometricEnabled = state.profile.biometricEnabled,
+            onVerifyPin = { candidate -> viewModel.verifyPinAndUnlock(candidate) },
+            onBiometricSuccess = { viewModel.unlockWithBiometric() },
+            onBiometricPromptStateChanged = { active -> isBiometricPromptActive = active }
         )
         return
     }
@@ -267,6 +295,15 @@ fun PelleNoApp(
                                 },
                                 onRecordRelapse = { trigger, note ->
                                     viewModel.recordRelapse(trigger, note)
+                                },
+                                onEnableOrUpdatePin = { pin, biometric ->
+                                    viewModel.enableOrUpdatePin(pin, biometric)
+                                },
+                                onDisableAppLock = { currentPin ->
+                                    viewModel.disableAppLock(currentPin)
+                                },
+                                onToggleBiometric = { enabled ->
+                                    viewModel.setBiometricEnabled(enabled)
                                 },
                                 onWipeAllData = {
                                     viewModel.wipeAllData()

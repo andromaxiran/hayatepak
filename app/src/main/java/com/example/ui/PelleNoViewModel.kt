@@ -16,6 +16,7 @@ import com.example.data.local.UsageLog
 import com.example.domain.CleanMilestone
 import com.example.domain.HealthRecoveryStage
 import com.example.domain.PersianUtils
+import com.example.domain.PinSecurityHelper
 import com.example.domain.RecoveryContent
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -24,6 +25,7 @@ import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -199,6 +201,9 @@ class PelleNoViewModel(application: Application) : AndroidViewModel(application)
     private val repository = RecoveryRepository(database.recoveryDao(), profileStore)
 
     private val nowMillisFlow = MutableStateFlow(System.currentTimeMillis())
+
+    private val _isUnlocked = MutableStateFlow(false)
+    val isUnlocked: StateFlow<Boolean> = _isUnlocked.asStateFlow()
 
     private val _messages = MutableSharedFlow<String>(extraBufferCapacity = 4)
     val messages: SharedFlow<String> = _messages.asSharedFlow()
@@ -434,7 +439,80 @@ class PelleNoViewModel(application: Application) : AndroidViewModel(application)
     fun wipeAllData() {
         viewModelScope.launch {
             repository.wipeAllData()
+            _isUnlocked.value = false
             emitMessage("تمامی اطلاعات محلی با موفقیت پاک شد.")
+        }
+    }
+
+    fun enableOrUpdatePin(pin: String, biometricEnabled: Boolean) {
+        val normalized = PersianUtils.toLatinDigits(pin).trim()
+        if (normalized.length != 4 || !normalized.all { it.isDigit() }) {
+            emitMessage("رمز عبور باید دقیقاً ۴ رقم باشد.")
+            return
+        }
+        viewModelScope.launch {
+            val salt = PinSecurityHelper.generateSalt()
+            val hash = PinSecurityHelper.hashPin(normalized, salt)
+            repository.updateAppLock(
+                enabled = true,
+                biometricEnabled = biometricEnabled,
+                pinHash = hash,
+                pinSalt = salt
+            )
+            _isUnlocked.value = true
+            emitMessage("قفل برنامه با موفقیت فعال شد.")
+        }
+    }
+
+    fun disableAppLock(currentPin: String): Boolean {
+        val profile = uiState.value.profile
+        if (!PinSecurityHelper.verifyPin(currentPin, profile.pinSalt, profile.pinHash)) {
+            return false
+        }
+        viewModelScope.launch {
+            repository.updateAppLock(
+                enabled = false,
+                biometricEnabled = false,
+                pinHash = "",
+                pinSalt = ""
+            )
+            _isUnlocked.value = false
+            emitMessage("قفل برنامه غیرفعال شد.")
+        }
+        return true
+    }
+
+    fun setBiometricEnabled(enabled: Boolean) {
+        val profile = uiState.value.profile
+        if (!profile.appLockEnabled || profile.pinHash.isEmpty()) return
+        viewModelScope.launch {
+            repository.updateAppLock(
+                enabled = true,
+                biometricEnabled = enabled,
+                pinHash = profile.pinHash,
+                pinSalt = profile.pinSalt
+            )
+            emitMessage(if (enabled) "ورود با اثر انگشت فعال شد." else "ورود با اثر انگشت غیرفعال شد.")
+        }
+    }
+
+    fun verifyPinAndUnlock(candidatePin: String): Boolean {
+        val profile = uiState.value.profile
+        val ok = PinSecurityHelper.verifyPin(candidatePin, profile.pinSalt, profile.pinHash)
+        if (ok) {
+            _isUnlocked.value = true
+        }
+        return ok
+    }
+
+    fun unlockWithBiometric() {
+        _isUnlocked.value = true
+    }
+
+    fun lockAppIfEnabled() {
+        val profile = uiState.value.profile
+        if (profile.appLockEnabled && profile.pinHash.isNotEmpty()) {
+            _isUnlocked.value = false
         }
     }
 

@@ -48,7 +48,11 @@ data class RecoveryProfile(
     val mainWhy: String = "",
     val supportName: String = "",
     val supportPhone: String = "",
-    val quoteIndex: Int = 0
+    val quoteIndex: Int = 0,
+    val appLockEnabled: Boolean = false,
+    val biometricEnabled: Boolean = false,
+    val pinHash: String = "",
+    val pinSalt: String = ""
 )
 
 class ProfileDataStore(private val context: Context) {
@@ -68,6 +72,10 @@ class ProfileDataStore(private val context: Context) {
         val SUPPORT_NAME = stringPreferencesKey("support_name")
         val SUPPORT_PHONE = stringPreferencesKey("support_phone")
         val QUOTE_INDEX = intPreferencesKey("quote_index")
+        val APP_LOCK_ENABLED = booleanPreferencesKey("app_lock_enabled")
+        val BIOMETRIC_ENABLED = booleanPreferencesKey("biometric_enabled")
+        val PIN_HASH = stringPreferencesKey("pin_hash")
+        val PIN_SALT = stringPreferencesKey("pin_salt")
     }
 
     val profileFlow: Flow<RecoveryProfile> = context.recoveryDataStore.data.map { prefs ->
@@ -89,7 +97,11 @@ class ProfileDataStore(private val context: Context) {
             mainWhy = prefs[Keys.MAIN_WHY] ?: "",
             supportName = prefs[Keys.SUPPORT_NAME] ?: "",
             supportPhone = prefs[Keys.SUPPORT_PHONE] ?: "",
-            quoteIndex = prefs[Keys.QUOTE_INDEX] ?: 0
+            quoteIndex = prefs[Keys.QUOTE_INDEX] ?: 0,
+            appLockEnabled = prefs[Keys.APP_LOCK_ENABLED] ?: false,
+            biometricEnabled = prefs[Keys.BIOMETRIC_ENABLED] ?: false,
+            pinHash = prefs[Keys.PIN_HASH] ?: "",
+            pinSalt = prefs[Keys.PIN_SALT] ?: ""
         )
     }
 
@@ -109,6 +121,24 @@ class ProfileDataStore(private val context: Context) {
             prefs[Keys.SUPPORT_NAME] = profile.supportName
             prefs[Keys.SUPPORT_PHONE] = profile.supportPhone
             prefs[Keys.QUOTE_INDEX] = profile.quoteIndex
+            prefs[Keys.APP_LOCK_ENABLED] = profile.appLockEnabled
+            prefs[Keys.BIOMETRIC_ENABLED] = profile.biometricEnabled
+            prefs[Keys.PIN_HASH] = profile.pinHash
+            prefs[Keys.PIN_SALT] = profile.pinSalt
+        }
+    }
+
+    suspend fun updateAppLock(
+        enabled: Boolean,
+        biometricEnabled: Boolean,
+        pinHash: String,
+        pinSalt: String
+    ) {
+        context.recoveryDataStore.edit { prefs ->
+            prefs[Keys.APP_LOCK_ENABLED] = enabled
+            prefs[Keys.BIOMETRIC_ENABLED] = biometricEnabled
+            prefs[Keys.PIN_HASH] = pinHash
+            prefs[Keys.PIN_SALT] = pinSalt
         }
     }
 
